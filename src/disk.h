@@ -29,6 +29,7 @@ typedef struct {
  * in .bss it pushed the menu past $8000. The VIC reads it from anywhere. */
 #define FONT_AT 0xa800U
 extern unsigned int nprogs;
+extern unsigned char disk_name[16], disk_name_len;   /* the header's name, as on disk (PETSCII) */
 extern unsigned char own_name[17], own_len;      /* this menu's file, if it is on the disk */
 
 /* What AUTOBOOT.C65 is. */

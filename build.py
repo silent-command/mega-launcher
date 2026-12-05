@@ -5,7 +5,7 @@
 
   python3 build.py                     the menu (bin/menu.prg) and bin/LAUNCHER-DEMO.D81
   python3 build.py menu                the menu only
-  python3 build.py install DISK.D81 [NAME] [--theme THEME] [--title TEXT] [--c64speed 1|40]
+  python3 build.py install DISK.D81 [NAME] [--theme THEME] [--title TEXT | --title-from-disk] [--c64speed 1|40]
                                        put the menu on an existing disk image as NAME
                                        (default MENU), with an AUTOBOOT.C65 that starts it;
                                        the options go into the disk's LAUNCHER.CFG
@@ -230,9 +230,14 @@ def settings_with(old, values):
     return b"".join(l + b"\r" for l in new + lines)
 
 
-def check_settings(theme=None, title=None, c64speed=None):
+def check_settings(theme=None, title=None, c64speed=None, title_from_disk=False):
     """The install options, checked: {name: value} for settings_with."""
     out = {}
+    if title_from_disk:
+        if title is not None:
+            die("--title and --title-from-disk: one or the other")
+        out["usediskname"] = "1"
+        out["title"] = None
     if theme is not None:
         if theme.lower() not in THEMES:
             die(f"themes: {', '.join(THEMES)}")
@@ -241,6 +246,7 @@ def check_settings(theme=None, title=None, c64speed=None):
         if len(title) > TITLE_MAX or any(not (" " <= c <= "@" or c.isascii() and c.isalpha()) for c in title):
             die(f"a title is up to {TITLE_MAX} letters, digits, spaces and punctuation")
         out["title"] = title if title and title != "FAST LAUNCHER" else None
+        out["usediskname"] = None
     if c64speed is not None:
         if c64speed not in ("1", "40"):
             die("--c64speed is 1 or 40 (MHz)")
@@ -333,6 +339,9 @@ def main():
     target = args[0] if args else "all"
     if target == "install":
         opts = {}
+        if "--title-from-disk" in args:
+            args.remove("--title-from-disk")
+            opts["title_from_disk"] = True
         for opt in ("--theme", "--title", "--c64speed"):
             if opt in args:
                 i = args.index(opt)
@@ -341,7 +350,7 @@ def main():
                 opts[opt[2:]] = args[i + 1]
                 del args[i:i + 2]
         if len(args) not in (2, 3):
-            die("usage: build.py install DISK.D81 [NAME] [--theme THEME] [--title TEXT] [--c64speed 1|40]")
+            die("usage: build.py install DISK.D81 [NAME] [--theme THEME] [--title TEXT | --title-from-disk] [--c64speed 1|40]")
         settings = check_settings(**opts)
         install(args[1], build_menu(), args[2] if len(args) == 3 else "menu", settings)
     elif target == "menu":
@@ -349,7 +358,7 @@ def main():
     elif target == "all":
         build_demo(build_menu())
     else:
-        die("usage: build.py [all|menu|install DISK.D81 [NAME] [--theme THEME] [--title TEXT] [--c64speed 1|40]]")
+        die("usage: build.py [all|menu|install DISK.D81 [NAME] [--theme THEME] [--title TEXT | --title-from-disk] [--c64speed 1|40]]")
     return 0
 
 

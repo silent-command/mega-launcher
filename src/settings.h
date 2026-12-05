@@ -8,6 +8,7 @@
  *   default=mega65       the disk's own theme (build.py install --theme)
  *   theme=neon           the theme chosen on the machine with F3
  *   title=FAST LAUNCHER  the large title, 30 characters at most (F7)
+ *   usediskname=1        the title is the disk's own name instead (F7 F7)
  *   c64speed=1           C64 programs at 1 MHz, or 40 for full speed (F5)
  *
  * Themes go by name, upper or lower case. Any line may be missing, and
@@ -24,6 +25,7 @@
 extern unsigned char cfg_default, cfg_theme;     /* theme numbers, or NO_THEME */
 extern char cfg_title[TITLE_MAX + 1];            /* "" when not set */
 extern unsigned char cfg_speed;                  /* 1 or 40, 0 when not set */
+extern unsigned char cfg_diskname;               /* 1: the title is the disk's name */
 
 /* The menu's themes, by number (menu.c). */
 extern unsigned char n_themes;

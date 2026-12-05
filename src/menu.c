@@ -318,7 +318,22 @@ static void set_title_from(const char *t)
   title_len = i;
 }
 
-static void set_title(void) { set_title_from(cfg_title); }
+/* The disk's own name, as the directory shows it. */
+static void set_title_from_disk(void)
+{
+  unsigned char i;
+  for (i = 0; i < disk_name_len; i++) title_sc[i] = petscii_sc(disk_name[i]);
+  title_len = disk_name_len;
+}
+
+/* The title the disk asks for: its own name (usediskname=1), the one
+ * typed with F7, or FAST LAUNCHER. A disk with a blank name gets the
+ * default. */
+static void set_title(void)
+{
+  if (cfg_diskname && disk_name_len) set_title_from_disk();
+  else set_title_from(cfg_title);
+}
 
 /* ---- the list ------------------------------------------------------- */
 
@@ -590,34 +605,64 @@ static void redraw_title(void)
   draw_title();
 }
 
+/* The disk's name as plain text, for the editor's line: letters as
+ * capitals, anything without an ASCII form as a space. */
+static unsigned char disk_name_text(char *out)
+{
+  unsigned char i;
+  for (i = 0; i < disk_name_len; i++) {
+    unsigned char c = disk_name[i];
+    if (c >= 0xc1 && c <= 0xda) c = (unsigned char)(c - 0x80 + 0x20);   /* shifted: small */
+    else if (!(c >= 0x20 && c <= 0x5a)) c = ' ';
+    out[i] = (char)c;
+  }
+  out[i] = 0;
+  return i;
+}
+
 /* F7: a new title, typed on the bottom line and shown large as it is
- * typed. RETURN keeps it, RUN/STOP puts the old one back. An empty title,
- * or FAST LAUNCHER itself, is the default and leaves no title= line. */
+ * typed. F7 again puts in the disk's own name, and keeps the title tied
+ * to it (usediskname=1) unless it is then typed over. RETURN keeps it,
+ * RUN/STOP puts the old one back. An empty title, or FAST LAUNCHER
+ * itself, is the default and leaves no title= line. */
 static void edit_title(void)
 {
   static char buf[TITLE_MAX + 1];
-  unsigned char n, k;
-  strcpy(buf, cfg_title[0] ? cfg_title : DEFAULT_TITLE);
-  n = (unsigned char)strlen(buf);
+  unsigned char n, k, from_disk = cfg_diskname && disk_name_len;
+  if (from_disk) n = disk_name_text(buf);
+  else { strcpy(buf, cfg_title[0] ? cfg_title : DEFAULT_TITLE); n = (unsigned char)strlen(buf); }
   for (;;) {
     clear_row(ROW_KEYS);
-    put(4, ROW_KEYS, C_ACCENT, "Title:");
-    put(11, ROW_KEYS, C_TEXT, buf);
-    lfill(COLOUR_RAM + (unsigned int)ROW_KEYS * COLS + 11 + n, C_TEXT | ATTR_REV, 1);   /* the cursor */
-    put(48, ROW_KEYS, C_DIM, "RETURN keeps it, STOP cancels");
+    put(2, ROW_KEYS, C_ACCENT, "Title:");
+    put(9, ROW_KEYS, from_disk ? C_DIM : C_TEXT, buf);
+    lfill(COLOUR_RAM + (unsigned int)ROW_KEYS * COLS + 9 + n, C_TEXT | ATTR_REV, 1);   /* the cursor */
+    put(40, ROW_KEYS, C_DIM, "RETURN keeps, F7 disk name, STOP cancels");   /* to column 79 */
     do { wait_frame(); animate(); } while (!(k = PEEK(0xd610)));
     POKE(0xd610, 0);
     if (k == 0x0d) break;
     if (k == 0x03) { set_title(); redraw_title(); draw_keys(); return; }
+    if (k == 0xf7) {                                                           /* the disk's name */
+      if (!disk_name_len) continue;
+      n = disk_name_text(buf);
+      from_disk = 1;
+      set_title_from_disk();
+      redraw_title();
+      continue;
+    }
     if (k == 0x14) { if (n) buf[--n] = 0; }                                    /* DEL */
     else if (n < TITLE_MAX && ((k >= 0x20 && k <= 0x40) || (k >= 'A' && k <= 'Z') || (k >= 'a' && k <= 'z'))) {
       buf[n++] = (char)k; buf[n] = 0;
     } else continue;
+    from_disk = 0;                                                             /* typed over: a title of its own */
     set_title_from(buf);
     redraw_title();
   }
-  while (n && buf[n - 1] == ' ') buf[--n] = 0;                                 /* no trailing spaces */
-  strcpy(cfg_title, strcmp(buf, DEFAULT_TITLE) ? buf : "");
+  cfg_diskname = from_disk;
+  if (from_disk) cfg_title[0] = 0;
+  else {
+    while (n && buf[n - 1] == ' ') buf[--n] = 0;                               /* no trailing spaces */
+    strcpy(cfg_title, strcmp(buf, DEFAULT_TITLE) ? buf : "");
+  }
   settings_changed = 1;
   set_title(); redraw_title(); draw_keys();
 }

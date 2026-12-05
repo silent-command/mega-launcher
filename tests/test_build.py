@@ -107,8 +107,11 @@ class Settings(unittest.TestCase):
 
     def test_checked_options(self):
         self.assertEqual(build.check_settings(theme="Ocean", title="My Games", c64speed="40"),
-                         {"default": "ocean", "title": "My Games", "c64speed": "40"})
-        self.assertEqual(build.check_settings(title="FAST LAUNCHER"), {"title": None})   # the default: no line
+                         {"default": "ocean", "title": "My Games", "usediskname": None, "c64speed": "40"})
+        self.assertEqual(build.check_settings(title="FAST LAUNCHER"), {"title": None, "usediskname": None})   # the default: no line
+        self.assertEqual(build.check_settings(title_from_disk=True), {"usediskname": "1", "title": None})
+        with self.assertRaises(SystemExit):
+            build.check_settings(title="X", title_from_disk=True)
         for bad in ({"theme": "plaid"}, {"title": "x" * 31}, {"title": "caf\u00e9"}, {"c64speed": "2"}):
             with self.assertRaises(SystemExit):
                 build.check_settings(**bad)
@@ -177,6 +180,8 @@ class Install(unittest.TestCase):
                         "-write", str(cfg), "launcher.cfg,s"], capture_output=True, check=True)
         self.quiet_install(d81, self.menu, "menu", build.check_settings(theme="ocean", title="Games"))
         self.assertEqual(self.read(d81, "launcher.cfg,s"), b"default=ocean\rtitle=Games\rtheme=ice\r")
+        self.quiet_install(d81, self.menu, "menu", build.check_settings(title_from_disk=True))
+        self.assertEqual(self.read(d81, "launcher.cfg,s"), b"usediskname=1\rdefault=ocean\rtheme=ice\r")
 
     def test_will_not_overwrite_another_menu(self):
         d81 = self.disk([("menu", b"\x01\x08someone else's menu")])

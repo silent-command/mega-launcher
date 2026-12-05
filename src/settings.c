@@ -9,6 +9,7 @@
 unsigned char cfg_default = NO_THEME, cfg_theme = NO_THEME;
 char cfg_title[TITLE_MAX + 1];
 unsigned char cfg_speed;
+unsigned char cfg_diskname;
 
 #define CFG_MAX 255
 static char cfg[CFG_MAX + 1];
@@ -42,7 +43,7 @@ static unsigned char theme_number(const char *s, unsigned char n)
 /* The keys the menu writes itself; every other line is kept as it was. */
 static unsigned char owned(const char *k, unsigned char kn)
 {
-  return same(k, kn, "theme") || same(k, kn, "title") || same(k, kn, "c64speed");
+  return same(k, kn, "theme") || same(k, kn, "title") || same(k, kn, "c64speed") || same(k, kn, "usediskname");
 }
 
 /* Calls fn for each line: its key, the key's length, its value and the
@@ -74,6 +75,7 @@ static void read_line(const char *k, unsigned char kn, const char *v, unsigned c
     cfg_title[vn] = 0;
   }
   else if (same(k, kn, "c64speed")) cfg_speed = same(v, vn, "40") ? 40 : same(v, vn, "1") ? 1 : 0;
+  else if (same(k, kn, "usediskname")) cfg_diskname = same(v, vn, "1");
 }
 
 void settings_load(void)
@@ -81,6 +83,7 @@ void settings_load(void)
   cfg_default = cfg_theme = NO_THEME;
   cfg_title[0] = 0;
   cfg_speed = 0;
+  cfg_diskname = 0;
   cfg_len = (unsigned char)cbmdos_load(SETTINGS_FILE, DRIVE, (unsigned long)(unsigned int)cfg, CFG_MAX);
   each_line(read_line);
 }
@@ -115,6 +118,7 @@ unsigned char settings_save(void)
   if (cfg_theme != NO_THEME) put_line("theme", theme_name(cfg_theme), 1);
   if (cfg_title[0]) put_line("title", cfg_title, 0);
   if (cfg_speed) put_line("c64speed", cfg_speed == 40 ? "40" : "1", 0);
+  if (cfg_diskname) put_line("usediskname", "1", 0);
   cbmdos_delete(SETTINGS_FILE, DRIVE);                  /* there or not */
   if (!out_len) return CBMDOS_OK;                        /* nothing to keep: no file */
   if ((err = cbmdos_create(SETTINGS_FILE, DRIVE))) return err;

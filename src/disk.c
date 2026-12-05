@@ -15,6 +15,7 @@
 #include "dispatcher.h"
 
 unsigned int nprogs;
+unsigned char disk_name[16], disk_name_len;
 unsigned char own_name[17], own_len;
 unsigned char autoboot, have_old;
 
@@ -96,7 +97,12 @@ unsigned char disk_scan(void)
 
   nprogs = 0; own_len = 0; autoboot = AB_NONE; have_old = 0;
   f011_start(DRIVE);
-  if (f011_read_block(40, 0, dirbuf) != F011_OK) { f011_stop(); return 0; }   /* the header: is there a disk? */
+  if (f011_read_block(40, 0, dirbuf) != F011_OK) { f011_stop(); return 0; }
+  /* The disk's name, from the header: the title when the disk says so
+   * (usediskname=1 in LAUNCHER.CFG). Padded with $A0 and often spaces. */
+  for (i = 0; i < 16 && dirbuf[4 + i] != 0xa0; i++) disk_name[i] = dirbuf[4 + i];
+  while (i && disk_name[i - 1] == ' ') i--;
+  disk_name_len = i;
 
   /* First pass: everything, and this menu's own file among them. */
   while (t && guard++ < 40) {

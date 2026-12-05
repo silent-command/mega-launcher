@@ -43,7 +43,7 @@ the order a `DIRECTORY` shows them.
 | F1 | autoboot off / on |
 | F3 | the next theme |
 | F5 | C64 programs at 1 MHz / 40 MHz |
-| F7 | a new title: type it, RETURN keeps it, RUN/STOP cancels |
+| F7 | a new title: type it, or press F7 again for the disk's own name; RETURN keeps it, RUN/STOP cancels |
 | RUN/STOP | quit to BASIC (`RUN "MENU"` brings the menu back) |
 
 The bottom line shows every key but RETURN, which starts the selected
@@ -64,13 +64,14 @@ The menu keeps its settings on the disk, in `LAUNCHER.CFG`, a SEQ file of
 default=mega65       the disk's own theme: build.py install --theme
 theme=neon           the theme chosen with F3
 title=FAST LAUNCHER  the large title, up to 30 characters (F7)
+usediskname=1        the title is the disk's own name instead (F7, then F7)
 c64speed=1           C64 programs at 1 MHz, or 40 (F5)
 ```
 
 Any line may be missing. With none at all the menu shows the MEGA65
 theme and the title FAST LAUNCHER, and runs C64 programs at 1 MHz. The
 menu saves F3, F5 and F7 when you leave it, rewriting only the `theme`,
-`title` and `c64speed` lines and keeping the rest. An empty title, or
+`title`, `usediskname` and `c64speed` lines and keeping the rest. An empty title, or
 FAST LAUNCHER itself, removes the `title` line.
 
 **Themes.** MEGA65, the default, is the machine's own look: white on
@@ -82,6 +83,9 @@ over the disk's default.
 
 **The title** is drawn twice the size of the text, from the ROM's font,
 in capitals and small letters as typed. F7 shows it changing as you type.
+In the editor, F7 again puts in the disk's own name (the one `HEADER`
+gave it) and keeps the title tied to that name; typing over it makes it
+an ordinary title again. A disk with a blank name shows FAST LAUNCHER.
 
 **C64 speed.** On the MEGA65, C64 mode runs at whatever speed `GO64`
 leaves, which was 40 MHz on the test machine: too fast for most C64
@@ -126,6 +130,8 @@ python3 build.py install GAMES.D81        put it on an existing image as MENU, w
 python3 build.py install GAMES.D81 START  ... as START instead
 python3 build.py install GAMES.D81 --theme ocean --title "My Games" --c64speed 40
                                           ... with settings for LAUNCHER.CFG
+python3 build.py install GAMES.D81 --title-from-disk
+                                          ... with the disk's name as the title
 ```
 
 `install` keeps everything else on the image. As on the machine,
@@ -313,6 +319,11 @@ with `HEADER` and `COPY U9 TO U8`:
   F5. The choice survived a launch.
 - `LAUNCHER.CFG` read back from the card held `c64speed=1` and no
   `title` line after the title was cleared.
+- F7 then F7 made the title the disk's name (LAUNCHER DEMO), kept
+  through a launch. Typing after it made an ordinary title, and clearing
+  that went back to FAST LAUNCHER; with every setting at its default the
+  menu removed `LAUNCHER.CFG`, and the BAM validated. A disk installed
+  with `--title-from-disk` showed its name (Xemu).
 
 **The Net-Tools clients with the new driver**, on a rebuilt Net-Tools
 disk image:
