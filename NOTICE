@@ -1,0 +1,7 @@
+mega-launcher
+Copyright 2026 Justin Cameron
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+src/platform/ (the F011 driver and CBM DOS code) is shared with the
+Net-Tools clients (mega-ftp and the others), by the same author.
