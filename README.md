@@ -11,12 +11,19 @@ the disk instead of having it built in.
 
 ## Starting
 
-Put the menu on a disk image (see *Putting it on a disk*). If the image
-is the one the MEGA65 mounts at power-on, the menu starts by itself.
-Otherwise mount the image and type `BOOT`, or `RUN "MENU"`.
+Each release carries two files to copy onto any disk image together,
+with a tool such as DirMaster or VICE's `c1541`:
 
-The first time the menu runs on a disk that has no `AUTOBOOT.C65`, it
-writes one, and says so.
+- `MENU.PRG`, saved on the disk as `MENU`;
+- `AUTOBOOT.C65`, which starts it.
+
+The disk then boots into the menu: by itself if it is the image the
+MEGA65 mounts at power-on, otherwise after you mount it and type `BOOT`.
+A demo disk, `LAUNCHER-DEMO.D81`, comes with each release too.
+
+Without `AUTOBOOT.C65`, `RUN "MENU"` starts the menu, and the first time
+it runs on a disk with none it writes one, and says so. `build.py
+install` (below) puts both files on an image from a computer.
 
 ## What it lists
 
@@ -126,6 +133,7 @@ The menu writes to the disk only for these, and for `LAUNCHER.CFG`.
 ```
 python3 build.py                          the menu (bin/menu.prg) and bin/LAUNCHER-DEMO.D81
 python3 build.py menu                     the menu only
+python3 build.py release                  bin/release: MENU.PRG, AUTOBOOT.C65 and the demo disk
 python3 build.py install GAMES.D81        put it on an existing image as MENU, with AUTOBOOT.C65
 python3 build.py install GAMES.D81 START  ... as START instead
 python3 build.py install GAMES.D81 --theme ocean --title "My Games" --c64speed 40

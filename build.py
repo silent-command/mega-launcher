@@ -5,6 +5,8 @@
 
   python3 build.py                     the menu (bin/menu.prg) and bin/LAUNCHER-DEMO.D81
   python3 build.py menu                the menu only
+  python3 build.py release             the files a release carries, in bin/release:
+                                       MENU.PRG, AUTOBOOT.C65 (starting MENU) and the demo disk
   python3 build.py install DISK.D81 [NAME] [--theme THEME] [--title TEXT | --title-from-disk] [--c64speed 1|40]
                                        put the menu on an existing disk image as NAME
                                        (default MENU), with an AUTOBOOT.C65 that starts it;
@@ -334,6 +336,26 @@ def build_demo(menu):
     run([c1541(), "-attach", BIN / DEMO, "-dir"])
 
 
+def build_release(menu):
+    """bin/release: what a GitHub release carries. MENU.PRG and an
+    AUTOBOOT.C65 that starts it, to copy onto any disk together (the
+    menu file must be called MENU there), and the demo disk."""
+    build_demo(menu)
+    out = BIN / "release"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    shutil.copy(menu, out / "MENU.PRG")
+    (out / "AUTOBOOT.C65").write_bytes(dispatcher_for(b"MENU"))
+    shutil.copy(BIN / DEMO, out / DEMO)
+    with tempfile.TemporaryDirectory() as tmp:                # the demo's own must be the same file
+        if not disk_read(BIN / DEMO, "autoboot.c65", Path(tmp) / "ab") or \
+                (Path(tmp) / "ab").read_bytes() != (out / "AUTOBOOT.C65").read_bytes():
+            die("the demo disk's AUTOBOOT.C65 differs from the release's")
+    print("release files:")
+    for f in sorted(out.iterdir()):
+        print(f"  {f.name}: {f.stat().st_size} bytes")
+
+
 def main():
     args = sys.argv[1:]
     target = args[0] if args else "all"
@@ -357,8 +379,10 @@ def main():
         build_menu()
     elif target == "all":
         build_demo(build_menu())
+    elif target == "release":
+        build_release(build_menu())
     else:
-        die("usage: build.py [all|menu|install DISK.D81 [NAME] [--theme THEME] [--title TEXT | --title-from-disk] [--c64speed 1|40]]")
+        die("usage: build.py [all|menu|release|install DISK.D81 [NAME] [--theme THEME] [--title TEXT | --title-from-disk] [--c64speed 1|40]]")
     return 0
 
 
