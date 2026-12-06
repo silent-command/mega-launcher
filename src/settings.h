@@ -6,7 +6,7 @@
  * is taken too), in plain ASCII:
  *
  *   default=mega65       the disk's own theme (build.py install --theme)
- *   theme=neon           the theme chosen on the machine with F3
+ *   theme=dark           the theme chosen on the machine with F3
  *   title=FAST LAUNCHER  the large title, 30 characters at most (F7)
  *   usediskname=1        the title is the disk's own name instead (F7 F7)
  *   c64speed=1           C64 programs at 1 MHz, or 40 for full speed (F5)

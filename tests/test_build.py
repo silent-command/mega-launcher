@@ -98,16 +98,16 @@ class Settings(unittest.TestCase):
         self.assertEqual([n.lower() for n in names], build.THEMES)
 
     def test_lines_replaced_others_kept(self):
-        old = b"theme=neon\rDEFAULT=amber\rsomething=else\rtitle=OLD\r"
-        self.assertEqual(build.settings_with(old, {"default": "ocean"}),
-                         b"default=ocean\rtheme=neon\rsomething=else\rtitle=OLD\r")
+        old = b"theme=dark\rDEFAULT=MEGA65\rsomething=else\rtitle=OLD\r"
+        self.assertEqual(build.settings_with(old, {"default": "light"}),
+                         b"default=light\rtheme=dark\rsomething=else\rtitle=OLD\r")
         self.assertEqual(build.settings_with(old, {"title": None, "c64speed": "40"}),
-                         b"c64speed=40\rtheme=neon\rDEFAULT=amber\rsomething=else\r")
+                         b"c64speed=40\rtheme=dark\rDEFAULT=MEGA65\rsomething=else\r")
         self.assertEqual(build.settings_with(b"", {"default": "mega65"}), b"default=mega65\r")
 
     def test_checked_options(self):
-        self.assertEqual(build.check_settings(theme="Ocean", title="My Games", c64speed="40"),
-                         {"default": "ocean", "title": "My Games", "usediskname": None, "c64speed": "40"})
+        self.assertEqual(build.check_settings(theme="Light", title="My Games", c64speed="40"),
+                         {"default": "light", "title": "My Games", "usediskname": None, "c64speed": "40"})
         self.assertEqual(build.check_settings(title="FAST LAUNCHER"), {"title": None, "usediskname": None})   # the default: no line
         self.assertEqual(build.check_settings(title_from_disk=True), {"usediskname": "1", "title": None})
         with self.assertRaises(SystemExit):
@@ -171,17 +171,17 @@ class Install(unittest.TestCase):
 
     def test_theme_written_and_choice_kept(self):
         d81 = self.disk([("game", b"\x01\x08\x00\x00")])
-        self.quiet_install(d81, self.menu, "menu", build.check_settings(theme="Amber"))
-        self.assertEqual(self.read(d81, "launcher.cfg,s"), b"default=amber\r")
+        self.quiet_install(d81, self.menu, "menu", build.check_settings(theme="Dark"))
+        self.assertEqual(self.read(d81, "launcher.cfg,s"), b"default=dark\r")
         # the menu has since saved an F3 choice; a reinstall keeps it
         cfg = self.tmp / "cfg.seq"
-        cfg.write_bytes(b"default=amber\rtheme=ice\r")
+        cfg.write_bytes(b"default=dark\rtheme=mega65\r")
         subprocess.run([build.c1541(), "-attach", str(d81), "-delete", "launcher.cfg",
                         "-write", str(cfg), "launcher.cfg,s"], capture_output=True, check=True)
-        self.quiet_install(d81, self.menu, "menu", build.check_settings(theme="ocean", title="Games"))
-        self.assertEqual(self.read(d81, "launcher.cfg,s"), b"default=ocean\rtitle=Games\rtheme=ice\r")
+        self.quiet_install(d81, self.menu, "menu", build.check_settings(theme="light", title="Games"))
+        self.assertEqual(self.read(d81, "launcher.cfg,s"), b"default=light\rtitle=Games\rtheme=mega65\r")
         self.quiet_install(d81, self.menu, "menu", build.check_settings(title_from_disk=True))
-        self.assertEqual(self.read(d81, "launcher.cfg,s"), b"usediskname=1\rdefault=ocean\rtheme=ice\r")
+        self.assertEqual(self.read(d81, "launcher.cfg,s"), b"usediskname=1\rdefault=light\rtheme=mega65\r")
 
     def test_will_not_overwrite_another_menu(self):
         d81 = self.disk([("menu", b"\x01\x08someone else's menu")])

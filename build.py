@@ -16,9 +16,8 @@
 program already, that AUTOBOOT.C65 is renamed AUTOBOOT.OLD, the way the
 menu itself does it; turning autoboot off in the menu (F1) puts it back.
 
-Themes: mega65 (the default), neon, amber, phosphor, ice, grayscale,
-sunset, ocean. The title is FAST LAUNCHER unless set; C64 programs run
-at 1 MHz unless --c64speed 40. The menu keeps these in LAUNCHER.CFG on
+Themes: mega65 (the default), dark, light. The title is FAST LAUNCHER
+unless set; C64 programs run at 1 MHz unless --c64speed 40. The menu keeps these in LAUNCHER.CFG on
 the disk and changes them with F3, F7 and F5 (src/settings.h).
 
 Overrides: LLVM_MOS_DIR, LIBC_SRC, C1541, PETCAT,
@@ -39,7 +38,7 @@ SOURCES = ["menu.c", "disk.c", "settings.c", "m65_reset.c", "platform/m65_f011.c
 MARK = b"MEGA-LAUNCHER DISPATCHER"         # the REM in src/autoboot.bas, as PETSCII
 MENU_MARK = b"Autoboot: another program"   # a string only the menu holds: an older menu may be replaced
 DEMO = "LAUNCHER-DEMO.D81"
-THEMES = ["mega65", "neon", "amber", "phosphor", "ice", "grayscale", "sunset", "ocean"]   # menu.c themes[]
+THEMES = ["mega65", "dark", "light"]   # menu.c themes[]
 SETTINGS = "launcher.cfg"
 TITLE_MAX = 30                             # src/settings.h
 

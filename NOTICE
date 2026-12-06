@@ -5,3 +5,7 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 src/platform/ (the F011 driver and CBM DOS code) is shared with the
 Net-Tools clients (mega-ftp and the others), by the same author.
+
+The Dark and Light themes' colours are Catppuccin's Mocha and Latte
+palettes (https://github.com/catppuccin/catppuccin), Copyright (c) 2021
+Catppuccin, MIT License.

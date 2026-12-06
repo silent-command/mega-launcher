@@ -16,18 +16,20 @@
  * itself the first time it runs on a disk, keeps it up to date, and F1
  * turns it off and on.
  *
- * Eight themes. The first, the default, is the MEGA65's own look: BASIC's
- * white on blue, the selection a reversed bar, nothing moving. The other
- * seven are mega-menu's (Net-Tools): black, the disk's name large at the
- * top in a moving gradient. The disk keeps the choice (settings.c). The
- * 16 colours are redefined here and put back before leaving.
+ * Three themes, one layout, nothing moving: MEGA65 (the default, BASIC's
+ * white on its blue), Dark (Catppuccin Mocha) and Light (Catppuccin
+ * Latte). The selected row is a reversed bar. The disk keeps the choice
+ * (settings.c). The colours below are redefined here and put back before
+ * leaving.
  *
- *   0       paper            border, background (black; blue in MEGA65)
- *   1       text
- *   2       dim text
- *   3       accent           key names, the C64 tag
- *   4       highlight        the selected row; it breathes
- *   6..15   the header's gradient, rotated a step a frame
+ *   0       paper            border, background
+ *   1       text             names, messages
+ *   2       dim text         the line under the title, sizes, key labels
+ *   3       accent           key names, hotkeys
+ *   4       title
+ *   5       rules
+ *   6       bar              the selection; what is on it is in the paper's colour
+ *   7       C64              the C64 tag
  */
 #include <string.h>
 #include "mega65/memory.h"
@@ -47,9 +49,11 @@
 #define C_TEXT 1
 #define C_DIM 2
 #define C_ACCENT 3
-#define C_HILITE 4
-#define C_GRAD0 6
-#define N_GRAD 10
+#define C_TITLE 4
+#define C_RULE 5
+#define C_BAR 6
+#define C_C64 7
+#define N_SLOTS 8
 
 #define ROW_TITLE 1                      /* two rows of large letters */
 #define ROW_RULE 4
@@ -59,7 +63,6 @@
 #define ROW_POS (ROW_LIST + LIST_ROWS)
 #define ROW_RULE2 22
 #define ROW_KEYS 23
-#define COL_ARROW 15
 #define COL_HOTKEY 17
 #define COL_NAME 20
 #define COL_KIND 40
@@ -68,10 +71,9 @@
 #define RULE_TO 72
 
 #define TILE_RULE 128
-#define TILE_ARROW 129
 #define TILE_BIG 130                     /* the title's tiles from here: 30 letters x 4, up to 249 */
 #define ATTR_REV 0x20                    /* colour RAM: the cell reversed (VIC-III attributes, $D031 bit 5) */
-#define BAR_FROM (COL_HOTKEY - 1)        /* the still theme's selection bar */
+#define BAR_FROM (COL_HOTKEY - 1)        /* the selection bar */
 #define BAR_TO (COL_BLOCKS + 11)
 
 /* The hotkeys, one an item down the list: 1-9, 0, then A-Z. */
@@ -84,36 +86,25 @@ typedef struct { unsigned char r, g, b; } rgb;
 
 typedef struct {
   const char *name;
-  rgb text, dim, accent, hilite;
-  unsigned char nkeys;                   /* 0: still, in the machine's own colours (apply_theme) */
-  rgb keys[6];                           /* the gradient, a closed loop through these */
+  unsigned char sys;                     /* 1: the machine's own colours (apply_theme), not these */
+  rgb c[N_SLOTS];                        /* by slot: paper, text, dim, accent, title, rule, bar, C64 */
 } theme;
 
-/* The first is the MEGA65's own look and the default; then mega-menu's
- * colourings. The disk keeps the choice by name (settings.c), so the
- * order can change. */
+/* MEGA65 first, the default. The disk keeps the choice by name
+ * (settings.c), so the order can change. Dark and Light are Catppuccin's
+ * Mocha and Latte (catppuccin.com/palette, MIT): Base, Text, Overlay 2 or
+ * Subtext 0, Blue, Lavender, Surface 2, Mauve and Peach. */
+#define RGB(x) { (x) >> 16, ((x) >> 8) & 0xff, (x) & 0xff }
 static const theme themes[] = {
-  { "MEGA65", {0,0,0}, {0,0,0}, {0,0,0}, {0,0,0}, 0, { {0,0,0} } },
-  { "Neon",   {0xd8,0xe8,0xff}, {0x60,0x70,0xa8}, {0x00,0xe5,0xff}, {0xff,0x60,0xd0}, 4,
-    { {0x00,0xe5,0xff}, {0x30,0x60,0xff}, {0xa0,0x40,0xff}, {0xff,0x40,0xc0} } },
-  { "Amber",   {0xff,0xd8,0x90}, {0xa0,0x68,0x20}, {0xff,0xb0,0x00}, {0xff,0xff,0xff}, 4,
-    { {0xff,0x38,0x00}, {0xff,0x90,0x00}, {0xff,0xe0,0x40}, {0xff,0x90,0x00} } },
-  { "Phosphor",{0x70,0xff,0x98}, {0x20,0x88,0x48}, {0xb8,0xff,0x40}, {0xff,0xff,0xff}, 3,
-    { {0x00,0xff,0x60}, {0xa0,0xff,0x00}, {0x00,0xc8,0xa8} } },
-  { "Ice",     {0xff,0xff,0xff}, {0x78,0x88,0x98}, {0x80,0xd0,0xff}, {0xff,0xff,0xff}, 3,
-    { {0xff,0xff,0xff}, {0x60,0xb0,0xff}, {0x20,0x50,0xc0} } },
-  { "Grayscale",{0xe0,0xe0,0xe0}, {0x70,0x70,0x70}, {0xb0,0xb0,0xb0}, {0xff,0xff,0xff}, 4,
-    { {0xff,0xff,0xff}, {0x98,0x98,0x98}, {0x38,0x38,0x38}, {0x98,0x98,0x98} } },
-  { "Sunset",  {0xff,0xe0,0xc8}, {0x98,0x60,0x80}, {0xff,0x90,0x50}, {0xff,0xf0,0x80}, 5,
-    { {0xff,0xd0,0x40}, {0xff,0x70,0x30}, {0xf0,0x30,0x70}, {0x90,0x30,0xb0}, {0x40,0x30,0x90} } },
-  { "Ocean",   {0xc8,0xf0,0xf0}, {0x40,0x80,0x90}, {0x30,0xe0,0xc0}, {0xff,0xff,0xff}, 4,
-    { {0x00,0xf0,0xc0}, {0x00,0xa0,0xe0}, {0x10,0x40,0xb0}, {0x00,0xa0,0xe0} } },
+  { "MEGA65", 1, { RGB(0UL) } },
+  { "Dark", 0, { RGB(0x1e1e2eUL), RGB(0xcdd6f4UL), RGB(0x9399b2UL), RGB(0x89b4faUL),
+                 RGB(0xb4befeUL), RGB(0x585b70UL), RGB(0xcba6f7UL), RGB(0xfab387UL) } },
+  { "Light", 0, { RGB(0xeff1f5UL), RGB(0x4c4f69UL), RGB(0x6c6f85UL), RGB(0x1e66f5UL),
+                  RGB(0x7287fdUL), RGB(0xacb0beUL), RGB(0x8839efUL), RGB(0xfe640bUL) } },
 };
 #define N_THEMES (sizeof themes / sizeof themes[0])
-#define STILL (!themes[cur_theme].nkeys)
 
 static const unsigned char rule_tile[8] = { 0, 0, 0, 0xff, 0xff, 0, 0, 0 };
-static const unsigned char arrow_tile[8] = { 0x00, 0x60, 0x78, 0x7e, 0x7e, 0x78, 0x60, 0x00 };
 
 /* ---- state ---------------------------------------------------------- */
 
@@ -122,7 +113,7 @@ const char *theme_name(unsigned char i) { return themes[i].name; }
 
 #define font ((unsigned char *)FONT_AT)     /* the ROM font, its upper half the menu's tiles (disk.h) */
 static unsigned char saved_pal[3][16];
-static unsigned char cur_theme, start_theme, phase, pulse;
+static unsigned char cur_theme, start_theme;
 static unsigned int sel, top;
 static unsigned char title_sc[TITLE_MAX], title_len;
 static unsigned char settings_changed;   /* F3, F5 or F7 since the menu started: saved on the way out */
@@ -226,7 +217,7 @@ static void put_centred(unsigned char y, unsigned char colour, const char *s)
 static void clear_row(unsigned char y)
 {
   lfill(SCREEN + (unsigned int)y * COLS, 0x20, COLS);
-  lfill(COLOUR_RAM + (unsigned int)y * COLS, C_TEXT, COLS);   /* and the MEGA65 theme's reversed bar */
+  lfill(COLOUR_RAM + (unsigned int)y * COLS, C_TEXT, COLS);   /* and the selection bar's reversal */
 }
 
 static char *add(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
@@ -268,7 +259,6 @@ static void build_font(void)
   unsigned char i, j, q;
   lcopy(ROM_FONT, (unsigned long)(unsigned int)font, 2048);
   memcpy(font + TILE_RULE * 8, rule_tile, 8);
-  memcpy(font + TILE_ARROW * 8, arrow_tile, 8);
   for (i = 0; i < title_len; i++) {
     const unsigned char *g = font + title_sc[i] * 8;
     for (q = 0; q < 4; q++) {            /* top left, top right, bottom left, bottom right */
@@ -281,18 +271,13 @@ static void build_font(void)
   }
 }
 
-static unsigned char band(unsigned char x, unsigned char y)
-{
-  return (unsigned char)(C_GRAD0 + ((unsigned char)(x + y * 2) / 3) % N_GRAD);
-}
-
 static void draw_rule(unsigned char y)
 {
   unsigned char x;
   unsigned int at = (unsigned int)y * COLS;
   for (x = RULE_FROM; x < RULE_TO; x++) {
     POKE(SCREEN + at + x, TILE_RULE);
-    lpoke(COLOUR_RAM + at + x, band(x, y));
+    lpoke(COLOUR_RAM + at + x, C_RULE);
   }
 }
 
@@ -304,7 +289,7 @@ static void draw_title(void)
       x = (unsigned char)(x0 + i * 2 + (q & 1));
       y = (unsigned char)(ROW_TITLE + (q >> 1));
       POKE(SCREEN + (unsigned int)y * COLS + x, title_sc[i] == ' ' ? ' ' : TILE_BIG + i * 4 + q);
-      lpoke(COLOUR_RAM + (unsigned int)y * COLS + x, band(x, y));
+      lpoke(COLOUR_RAM + (unsigned int)y * COLS + x, C_TITLE);
     }
 }
 
@@ -339,7 +324,7 @@ static void set_title(void)
 
 static void draw_item(unsigned int i)
 {
-  unsigned char y, on, hi = C_HILITE;
+  unsigned char y, on, hi = C_BAR | ATTR_REV;         /* on the bar */
   const prog *p;
   char *e;
   if (i < top || i >= top + LIST_ROWS) return;
@@ -348,21 +333,14 @@ static void draw_item(unsigned int i)
   if (i >= nprogs) return;
   p = &progs[i];
   on = (i == sel);
-  if (on && STILL) {
-    /* The MEGA65's own look: a reversed bar, everything on it in the paper's colour */
-    lfill(COLOUR_RAM + (unsigned int)y * COLS + BAR_FROM, C_TEXT | ATTR_REV, BAR_TO - BAR_FROM);
-    hi = C_TEXT | ATTR_REV;
-  } else if (on) {
-    POKE(SCREEN + (unsigned int)y * COLS + COL_ARROW, TILE_ARROW);
-    lpoke(COLOUR_RAM + (unsigned int)y * COLS + COL_ARROW, C_HILITE);
-    hi = C_HILITE;
-  }
+  if (on)                                 /* a reversed bar, everything on it in the paper's colour */
+    lfill(COLOUR_RAM + (unsigned int)y * COLS + BAR_FROM, C_BAR | ATTR_REV, BAR_TO - BAR_FROM);
   if (i < N_HOTKEYS) {
     line[0] = hotkeys[i]; line[1] = 0;
     put(COL_HOTKEY, y, on ? hi : C_ACCENT, line);
   }
   put_name(COL_NAME, y, on ? hi : C_TEXT, p->name, p->len);
-  put(COL_KIND, y, on ? hi : p->kind == KIND_C64 ? C_ACCENT : C_DIM, p->kind == KIND_C64 ? "C64" : "MEGA65");
+  put(COL_KIND, y, on ? hi : p->kind == KIND_C64 ? C_C64 : C_DIM, p->kind == KIND_C64 ? "C64" : "MEGA65");
   e = add_num(line, p->blocks);
   add(e, p->blocks == 1 ? " block" : " blocks");
   put((unsigned char)(COL_BLOCKS + 3 - (e - line)), y, on ? hi : C_DIM, line);
@@ -382,7 +360,10 @@ static void draw_position(void)
 
 static void draw_list(void)
 {
-  unsigned int i;
+  volatile unsigned int i;
+  /* Volatile, as in disk.c autoboot_on: otherwise link-time optimisation
+   * moved i to a static slot but left the INW counting __rc20, and every
+   * row showed the first (build.py check_word_ops, 2026-12-05). */
   for (i = top; i < top + LIST_ROWS; i++) draw_item(i);
   if (!nprogs) put_centred(ROW_LIST + 2, C_DIM, "No programs on this disk.");
   draw_position();
@@ -412,21 +393,29 @@ static void draw_sub(void)
   put_centred(ROW_SUB, C_DIM, line);
 }
 
-static void draw_keys(void)
+/* Pairs of key, what it does, on the bottom line from x; x 0 centres them. */
+static void put_keys(unsigned char x, const char *const *k, unsigned char n)
 {
-  /* key, what it does. RETURN goes without saying. */
-  static const char *const k[] = { "CRSR", "move", "1-Z", "start", "F1", "autoboot", "F3", "theme",
-                                   "F5", "C64 speed", "F7", "title", "STOP", "quit" };
-  unsigned char i, x, w = 0;
-  for (i = 0; i < 14; i++) w = (unsigned char)(w + strlen(k[i]) + (i & 1 ? 2 : 1));
-  x = (unsigned char)((COLS - w + 2) / 2);
-  clear_row(ROW_KEYS);
-  for (i = 0; i < 14; i += 2) {
+  unsigned char i, w = 0;
+  if (!x) {
+    for (i = 0; i < n; i++) w = (unsigned char)(w + strlen(k[i]) + (i & 1 ? 2 : 1));
+    x = (unsigned char)((COLS - w + 2) / 2);
+  }
+  for (i = 0; i < n; i += 2) {
     put(x, ROW_KEYS, C_ACCENT, k[i]);
     x = (unsigned char)(x + strlen(k[i]) + 1);
     put(x, ROW_KEYS, C_DIM, k[i + 1]);
     x = (unsigned char)(x + strlen(k[i + 1]) + 2);
   }
+}
+
+static void draw_keys(void)
+{
+  /* RETURN goes without saying. */
+  static const char *const k[] = { "CRSR", "Move", "1-Z", "Start", "F1", "Autoboot", "F3", "Theme",
+                                   "F5", "C64 Speed", "F7", "Title", "STOP", "Quit" };
+  clear_row(ROW_KEYS);
+  put_keys(0, k, 14);
 }
 
 /* A line in place of the keys until the next key. */
@@ -441,19 +430,6 @@ static void message(const char *a, const char *b)
 
 /* ---- colour --------------------------------------------------------- */
 
-static void gradient(unsigned char p, rgb *out)
-{
-  const theme *t = &themes[cur_theme];
-  unsigned int pos = (unsigned int)p * t->nkeys;          /* key index in the high byte, fraction in the low */
-  unsigned char k = (unsigned char)(pos >> 8), f = (unsigned char)pos;
-  const rgb *a = &t->keys[k], *b = &t->keys[(unsigned char)(k + 1) % t->nkeys];
-  out->r = (unsigned char)(a->r + (((int)b->r - a->r) * f) / 256);
-  out->g = (unsigned char)(a->g + (((int)b->g - a->g) * f) / 256);
-  out->b = (unsigned char)(a->b + (((int)b->b - a->b) * f) / 256);
-}
-
-/* One of the colours BASIC had when the menu started, as the palette
- * registers hold it. */
 static void sys_rgb(unsigned char i, rgb *c)
 {
   c->r = swap(saved_pal[0][i]); c->g = swap(saved_pal[1][i]); c->b = swap(saved_pal[2][i]);
@@ -461,44 +437,18 @@ static void sys_rgb(unsigned char i, rgb *c)
 
 static void apply_theme(void)
 {
+  /* The MEGA65's own: BASIC's white on its blue, borders and all, with
+   * light blue and cyan. Taken from the palette the machine has, not
+   * written down here. By slot, as in themes[]. */
+  static const unsigned char sys_colour[N_SLOTS] = { 6, 1, 14, 3, 1, 1, 1, 3 };
   const theme *t = &themes[cur_theme];
   unsigned char i;
-  if (!t->nkeys) {
-    /* The MEGA65's own: BASIC's white on its blue, borders and all, and
-     * nothing moves. Taken from the palette the machine has, not written
-     * down here. */
-    rgb c;
-    sys_rgb(6, &c); pal_rgb(0, &c);                  /* blue: the paper and the border */
-    sys_rgb(1, &c); pal_rgb(C_TEXT, &c);             /* white */
-    for (i = 0; i < N_GRAD; i++) pal_rgb((unsigned char)(C_GRAD0 + i), &c);   /* the title and rules: white */
-    pal_rgb(C_HILITE, &c);
-    sys_rgb(14, &c); pal_rgb(C_DIM, &c);             /* light blue */
-    sys_rgb(3, &c); pal_rgb(C_ACCENT, &c);           /* cyan */
-    return;
-  }
-  pal_set(0, 0, 0, 0);
-  pal_rgb(C_TEXT, &t->text);
-  pal_rgb(C_DIM, &t->dim);
-  pal_rgb(C_ACCENT, &t->accent);
-  pal_rgb(C_HILITE, &t->hilite);
-}
-
-static void animate(void)
-{
-  unsigned char i, lvl;
   rgb c;
-  const rgb *h = &themes[cur_theme].hilite;
-  if (STILL) return;
-  phase = (unsigned char)(phase - 2);
-  for (i = 0; i < N_GRAD; i++) {
-    gradient((unsigned char)(phase + i * (256 / N_GRAD)), &c);
-    pal_rgb((unsigned char)(C_GRAD0 + i), &c);
+  for (i = 0; i < N_SLOTS; i++) {
+    if (t->sys) sys_rgb(sys_colour[i], &c);
+    else c = t->c[i];
+    pal_rgb(i, &c);
   }
-  pulse = (unsigned char)(pulse + 4);
-  lvl = (pulse & 0x80) ? (unsigned char)(255 - pulse) : pulse;       /* a triangle, 0..127 */
-  lvl = (unsigned char)(160 + (lvl * 3) / 4);                        /* 63% to 100% */
-  pal_set(C_HILITE, (unsigned char)(((unsigned int)h->r * lvl) >> 8), (unsigned char)(((unsigned int)h->g * lvl) >> 8),
-          (unsigned char)(((unsigned int)h->b * lvl) >> 8));
 }
 
 static void draw_all(void)
@@ -519,7 +469,6 @@ static void show(void)
   build_font();
   POKE(0xd020, 0); POKE(0xd021, 0);
   apply_theme();
-  animate();
   draw_all();
 }
 
@@ -543,7 +492,11 @@ static const char *disk_error(unsigned char err)
   switch (err) {
   case CBMDOS_ERR_PROT: return "The disk is write-protected.";
   case CBMDOS_ERR_FULL: return "The disk is full.";
-  case CBMDOS_ERR_DIRFULL: return "The disk's directory is full.";
+  case CBMDOS_ERR_DIRFULL:
+    /* A directory grows only onto free sectors of track 40. With room
+     * left there, the BAM says track 40 is full when it is not: written
+     * by a tool that marks it so. Validating the disk frees them. */
+    return dir_blocks < DIR_BLOCKS_MAX ? "Track 40 is marked full: COLLECT fixes it." : "The disk's directory is full.";
   case AB_ERR_NO_MENU: return "This menu's own file is not on the disk.";
   case AB_ERR_OLD_THERE: return "AUTOBOOT.OLD is in the way: remove it first.";
   default: return "The disk could not be written.";
@@ -555,7 +508,6 @@ static unsigned char ask_yes(void)
   unsigned char k;
   for (;;) {
     wait_frame();
-    animate();
     if (!(k = PEEK(0xd610))) continue;
     POKE(0xd610, 0);
     if (k == 'y' || k == 'Y') return 1;
@@ -636,8 +588,11 @@ static void edit_title(void)
     put(2, ROW_KEYS, C_ACCENT, "Title:");
     put(9, ROW_KEYS, from_disk ? C_DIM : C_TEXT, buf);
     lfill(COLOUR_RAM + (unsigned int)ROW_KEYS * COLS + 9 + n, C_TEXT | ATTR_REV, 1);   /* the cursor */
-    put(40, ROW_KEYS, C_DIM, "RETURN keeps, F7 disk name, STOP cancels");   /* to column 79 */
-    do { wait_frame(); animate(); } while (!(k = PEEK(0xd610)));
+    {
+      static const char *const k[] = { "RETURN", "Keep", "F7", "Disk Name", "STOP", "Cancel" };
+      put_keys(42, k, 6);                                                      /* 38 characters, to column 79 */
+    }
+    do { wait_frame(); } while (!(k = PEEK(0xd610)));
     POKE(0xd610, 0);
     if (k == 0x0d) break;
     if (k == 0x03) { set_title(); redraw_title(); draw_keys(); return; }
@@ -763,18 +718,23 @@ int main(void)
   screen_init();
   show();
   if (err) message(disk_error(err), "Autoboot was not written.");
+  else if (renamed_len) {
+    e = add(line, "Renamed ");
+    e = add_name(e, renamed_name, renamed_len);
+    add(e, " to AUTOBOOT.C65:");
+    message(line, "the disk boots this menu again.");
+  }
   else if (wrote == 1) message("Autoboot on: a reset now comes back to this menu.", "F1 turns it off.");
 
 #ifdef AUTOPICK
-  { unsigned char f; for (f = 0; f < 150; f++) { wait_frame(); animate(); } start(AUTOPICK); }
+  { unsigned char f; for (f = 0; f < 150; f++) { wait_frame(); } start(AUTOPICK); }
 #endif
 #ifdef AUTOQUIT
-  { unsigned char f; for (f = 0; f < 150; f++) { wait_frame(); animate(); } leave(HO_IDLE); }
+  { unsigned char f; for (f = 0; f < 150; f++) { wait_frame(); } leave(HO_IDLE); }
 #endif
 
   for (;;) {
     wait_frame();
-    animate();
     k = PEEK(0xd610);
     if (!k) continue;
     POKE(0xd610, 0);
@@ -787,9 +747,9 @@ int main(void)
     else if (k == 0x93) select(nprogs - 1);                                      /* CLR: the last */
     else if (k == 0x0d) { if (nprogs) start(sel); }
     else if (k == 0xf1) toggle_autoboot();
-    else if (k == 0xf3) {                 /* the list too: the MEGA65 theme marks the pointer with a bar, the others with an arrow */
+    else if (k == 0xf3) {
       cur_theme = (unsigned char)((cur_theme + 1) % N_THEMES);
-      apply_theme(); draw_list(); draw_sub();
+      apply_theme(); draw_sub();
       settings_changed = 1;
     }
     else if (k == 0xf5) toggle_speed();

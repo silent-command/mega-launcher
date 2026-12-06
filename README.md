@@ -21,6 +21,12 @@ The disk then boots into the menu: by itself if it is the image the
 MEGA65 mounts at power-on, otherwise after you mount it and type `BOOT`.
 A demo disk, `LAUNCHER-DEMO.D81`, comes with each release too.
 
+**Keep the name `AUTOBOOT.C65` whole.** Some tools drop the `.C65` when
+they copy a file, leaving `AUTOBOOT`, which the ROM does not boot. Check
+the directory after copying, and if it is so, either rename it in BASIC
+with `RENAME "AUTOBOOT" TO "AUTOBOOT.C65"` or run the menu once: it
+finds its own dispatcher under the short name and renames it.
+
 Without `AUTOBOOT.C65`, `RUN "MENU"` starts the menu, and the first time
 it runs on a disk with none it writes one, and says so. `build.py
 install` (below) puts both files on an image from a computer.
@@ -69,7 +75,7 @@ The menu keeps its settings on the disk, in `LAUNCHER.CFG`, a SEQ file of
 
 ```
 default=mega65       the disk's own theme: build.py install --theme
-theme=neon           the theme chosen with F3
+theme=dark           the theme chosen with F3
 title=FAST LAUNCHER  the large title, up to 30 characters (F7)
 usediskname=1        the title is the disk's own name instead (F7, then F7)
 c64speed=1           C64 programs at 1 MHz, or 40 (F5)
@@ -81,12 +87,17 @@ menu saves F3, F5 and F7 when you leave it, rewriting only the `theme`,
 `title`, `usediskname` and `c64speed` lines and keeping the rest. An empty title, or
 FAST LAUNCHER itself, removes the `title` line.
 
-**Themes.** MEGA65, the default, is the machine's own look: white on
-BASIC's blue, the selection a reversed bar, nothing moving. Its colours
-are taken from the palette the machine has. The other seven are
-mega-menu's colourings, each with a moving gradient: Neon, Amber,
-Phosphor, Ice, Grayscale, Sunset and Ocean. A theme chosen with F3 wins
-over the disk's default.
+**Themes.** Three, with the same layout and nothing moving; the
+selection is a bar in each.
+
+- **MEGA65**, the default: the machine's own look, white on BASIC's
+  blue. Its colours are taken from the palette the machine has.
+- **Dark**: [Catppuccin](https://catppuccin.com/palette) Mocha: pale
+  text on its dark Base, a Lavender title, Blue keys, a Mauve bar and
+  Peach C64 tags.
+- **Light**: Catppuccin Latte, the same colours for a bright room.
+
+A theme chosen with F3 wins over the disk's default.
 
 **The title** is drawn twice the size of the text, from the ROM's font,
 in capitals and small letters as typed. F7 shows it changing as you type.
@@ -103,8 +114,11 @@ program and before running it, unless `c64speed=40` (`POKE 0,65`).
 
 A program started from the menu comes back to it when the machine is
 reset through the KERNAL's reset entry. Every Net-Tools program leaves
-that way, and so can your own: `JMP ($FFFC)` in MEGA65 mode, `SYS 58552`
-in C64 mode (as the demo programs do). A program that ends at
+that way, and so can your own: `JMP ($FFFC)`, which works in both
+modes, as the demo programs do it from BASIC:
+`POKE 8112,108:POKE 8113,252:POKE 8114,255:SYS 8112`. In C64 mode that
+is `SYS 58552`, but a C64 program run from BASIC 65 (not from the menu)
+runs in MEGA65 mode, where `SYS 58552` lands in the monitor. A program that ends at
 `READY.` leaves you in BASIC. A reset from there brings the menu back,
 and so does `RUN "MENU"`.
 
@@ -120,6 +134,10 @@ so a renamed menu still works.
 - **An older one of the menu's own** is replaced with the current one.
 - **F1 turns it off** by renaming it `AUTOBOOT.OFF`. The menu then
   leaves the disk alone until F1 turns it on again.
+- **A copy saved without `.C65`** (as `AUTOBOOT`, say) is recognised
+  by its contents, left out of the list, and renamed `AUTOBOOT.C65` if
+  the disk has none. The rename reuses its directory entry, so it works
+  even on a disk whose directory cannot grow.
 - **If the disk already boots another program**, the menu does not
   touch it. F1 asks first, and then keeps the other program's file as
   `AUTOBOOT.OLD`. That file is listed like any other program, so it can
@@ -127,6 +145,15 @@ so a renamed menu still works.
   `AUTOBOOT.C65`.
 
 The menu writes to the disk only for these, and for `LAUNCHER.CFG`.
+
+**"Track 40 is marked full: COLLECT fixes it."** A 1581 directory lives
+on track 40 and grows a block at a time onto that track's free sectors.
+Some tools leave the whole of track 40 marked used in the BAM though
+most of it is empty. When every directory block is full, the menu
+cannot add `AUTOBOOT.C65`, however many blocks the disk has free.
+`COLLECT` in BASIC (or VICE's `c1541 -validate`) rebuilds the BAM and
+frees them. A directory that really is full (296 files) says so
+instead.
 
 ## Putting it on a disk
 
@@ -136,7 +163,7 @@ python3 build.py menu                     the menu only
 python3 build.py release                  bin/release: MENU.PRG, AUTOBOOT.C65 and the demo disk
 python3 build.py install GAMES.D81        put it on an existing image as MENU, with AUTOBOOT.C65
 python3 build.py install GAMES.D81 START  ... as START instead
-python3 build.py install GAMES.D81 --theme ocean --title "My Games" --c64speed 40
+python3 build.py install GAMES.D81 --theme light --title "My Games" --c64speed 40
                                           ... with settings for LAUNCHER.CFG
 python3 build.py install GAMES.D81 --title-from-disk
                                           ... with the disk's name as the title
@@ -166,7 +193,9 @@ loop now keeps its index in memory, and `build.py` disassembles every
 build and stops if any `DEW`, `INW`, `ASW` or `ROW` works on a
 zero-page address nothing else in its function uses
 (`check_word_ops`). The Net-Tools binaries were checked the same way and
-have no such instruction.
+have no such instruction. The check has since caught a second case, in
+the loop that draws the list (every row would have shown the first
+program); its index is now kept in memory too.
 
 ## How it works
 
@@ -280,7 +309,7 @@ mega-keybridge, and in Xemu.
 - MEGA65 is the default and is drawn as designed.
 - F3 changed the theme and redrew the list.
 - The choice was kept in `LAUNCHER.CFG` and came back after a reset.
-  A disk installed with `--theme ocean` started in Ocean.
+  A disk installed with a `--theme` started in it.
 - CRSR right paged, and RUN/STOP quit to `READY.`.
 
 **Autoboot:**
@@ -343,6 +372,29 @@ disk image:
   validated.
 - Not yet tried from a real floppy.
 
+**Three themes and the two disk repairs** (2026-12-05, Xemu, then the
+MEGA65 R6):
+
+- MEGA65, Dark and Light each drawn from a disk installed with that
+  `--theme`, with the bar, keys and labels as designed (Xemu).
+- On the R6, F3 went MEGA65, Dark, Light and back to MEGA65, the bar
+  following the cursor in each. Dark, chosen and then RUN/STOP, came
+  back with `RUN "MENU"`. The F7 editor's hint fitted its line, and a
+  launch of HELLO MEGA65 by hotkey came back with it selected.
+- A disk whose `AUTOBOOT.C65` was renamed `AUTOBOOT` (c1541): the menu
+  renamed it back, said so, and showed autoboot on. On the R6 too: the
+  image read back from the card held `AUTOBOOT.C65`, the same blocks
+  free, and passed VICE's validate.
+- A disk with one full directory block and track 40 marked used: the
+  menu showed the track 40 message, and the disk was left unchanged
+  (no entry, the same blocks free) (Xemu).
+
+**The C64 demos' way back** (2026-12-05, the R6): HELLO C64 and SPEED C64
+end with `JMP ($FFFC)`. Started from the menu, both ran in C64 mode
+(SPEED C64: 117 jiffies) and came back to it. Started from BASIC 65 with
+`RUN "HELLO C64"`, the same program reset to `READY.`, where its old
+`SYS 58552` had stopped in the monitor.
+
 **The hardware reset button**, pressed while a program started from the
 menu was running, with the demo image as drive 8: the menu came back
 with that program selected. The image stayed mounted, and the handoff
@@ -352,3 +404,7 @@ block survived.
 
 Created by Justin Cameron. Apache License 2.0; see [LICENSE](LICENSE)
 and [NOTICE](NOTICE).
+
+The Dark and Light themes use the colours of
+[Catppuccin](https://github.com/catppuccin/catppuccin) Mocha and Latte
+(MIT License).

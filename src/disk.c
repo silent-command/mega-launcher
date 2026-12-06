@@ -18,6 +18,10 @@ unsigned int nprogs;
 unsigned char disk_name[16], disk_name_len;
 unsigned char own_name[17], own_len;
 unsigned char autoboot, have_old;
+unsigned char dir_blocks;
+unsigned char renamed_name[17], renamed_len;
+
+static unsigned char rename_file(const unsigned char *from, const unsigned char *to);
 
 char scr_dos_name[17];                   /* platform/m65_cbmdos.c's name buffer */
 
@@ -92,10 +96,11 @@ unsigned char disk_scan(void)
 {
   unsigned char t = 40, s = 3, e, i, guard = 0;
   unsigned char ab_t = 0, ab_s = 0, ab_ours = 0, off_ours = 0;
+  unsigned char stray[17], stray_len = 0;
   unsigned char *d;
   unsigned int load, blocks;
 
-  nprogs = 0; own_len = 0; autoboot = AB_NONE; have_old = 0;
+  nprogs = 0; own_len = 0; autoboot = AB_NONE; have_old = 0; dir_blocks = 0;
   f011_start(DRIVE);
   if (f011_read_block(40, 0, dirbuf) != F011_OK) { f011_stop(); return 0; }
   /* The disk's name, from the header: the title when the disk says so
@@ -107,6 +112,7 @@ unsigned char disk_scan(void)
   /* First pass: everything, and this menu's own file among them. */
   while (t && guard++ < 40) {
     if (f011_read_block(t, s, dirbuf) != F011_OK) { f011_stop(); return 0; }
+    dir_blocks++;
     for (e = 0; e < 8; e++) {
       d = dirbuf + e * 32;
       if ((d[2] & 0x8f) != 0x82) continue;          /* closed PRG files only */
@@ -119,6 +125,16 @@ unsigned char disk_scan(void)
       }
       if (name_is(d + 5, OFF_NAME) && is_dispatcher()) { off_ours = 1; continue; }
       if (name_is(d + 5, OLD_NAME)) have_old = 1;
+      else if (is_dispatcher()) {
+        /* This menu's AUTOBOOT.C65 under another name: some tools drop
+         * the ".C65" when they copy it. Not a program to list; below it
+         * gets its name back if the disk has no AUTOBOOT.C65. */
+        if (!stray_len) {
+          for (i = 0; i < 16 && d[5 + i] != 0xa0; i++) stray[i] = d[5 + i];
+          stray[i] = 0; stray_len = i;
+        }
+        continue;
+      }
       if (load == 0x2001 && !own_len && file_is_me(blocks)) {
         for (i = 0; i < 16 && d[5 + i] != 0xa0; i++) own_name[i] = d[5 + i];
         own_len = i; own_name[i] = 0;
@@ -146,6 +162,14 @@ unsigned char disk_scan(void)
     }
   } else if (off_ours) autoboot = AB_OFF;
   f011_stop();
+
+  /* A stray one, and no AUTOBOOT.C65 nor AUTOBOOT.OFF: renamed, so the
+   * ROM finds it again. The same directory entry, so a disk whose
+   * directory cannot grow takes it too. Then the directory once more. */
+  if (stray_len && !ab_t && !off_ours && !renamed_len && !rename_file(stray, AB_NAME)) {
+    memcpy(renamed_name, stray, 17); renamed_len = stray_len;
+    return disk_scan();
+  }
   return 1;
 }
 

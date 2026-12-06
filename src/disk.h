@@ -40,9 +40,15 @@ extern unsigned char own_name[17], own_len;      /* this menu's file, if it is o
 #define AB_OTHER  4                      /* another program's */
 extern unsigned char autoboot;
 extern unsigned char have_old;           /* AUTOBOOT.OLD is there */
+extern unsigned char dir_blocks;         /* the directory's blocks: 37 at most, 8 entries each */
+
+/* A copy of this menu's AUTOBOOT.C65 that disk_scan found under another
+ * name (some tools drop ".C65") and renamed back: that name, else 0. */
+extern unsigned char renamed_name[17], renamed_len;
 
 /* Reads the directory: the programs, the title, the menu's own name, the
- * autoboot state. Returns 0 if the disk could not be read. */
+ * autoboot state. Renames a stray AUTOBOOT.C65 back (renamed_name).
+ * Returns 0 if the disk could not be read. */
 unsigned char disk_scan(void);
 
 /* Writes this menu's AUTOBOOT.C65, moving another program's aside to
@@ -56,5 +62,6 @@ unsigned char autoboot_off(void);
 /* Errors from the two above, besides CBMDOS_* (platform/m65_cbmdos.h). */
 #define AB_ERR_NO_MENU   20              /* the menu's own file is not on this disk */
 #define AB_ERR_OLD_THERE 21              /* AUTOBOOT.OLD is in the way */
+#define DIR_BLOCKS_MAX 37                /* track 40, sectors 3-39 */
 
 #endif
