@@ -83,8 +83,12 @@ c64speed=1           C64 programs at 1 MHz, or 40 (F5)
 
 Any line may be missing. With none at all the menu shows the MEGA65
 theme and the title FAST LAUNCHER, and runs C64 programs at 1 MHz. The
-menu saves F3, F5 and F7 when you leave it, rewriting only the `theme`,
-`title`, `usediskname` and `c64speed` lines and keeping the rest. An empty title, or
+menu saves F3, F5 and F7 when you leave it (starting a program or
+RUN/STOP; the reset button leaves without saving), rewriting only the
+`theme`, `title`, `usediskname` and `c64speed` lines and keeping the
+rest. If the disk cannot take the file, because it is write-protected or
+its directory cannot grow (*Autoboot*, the track 40 message), the menu
+says so and waits for a key before it goes on. An empty title, or
 FAST LAUNCHER itself, removes the `title` line.
 
 **Themes.** Three, with the same layout and nothing moving; the
@@ -388,6 +392,13 @@ MEGA65 R6):
 - A disk with one full directory block and track 40 marked used: the
   menu showed the track 40 message, and the disk was left unchanged
   (no entry, the same blocks free) (Xemu).
+
+**Settings on a disk that cannot take them** (2026-12-06, the R6): on a
+copy of a disk whose 24 directory entries were all used and track 40
+marked full, F3 then RUN/STOP showed "Track 40 is marked full: COLLECT
+fixes it. Settings not saved: press a key." (1.1 reset without a word,
+and the theme was forgotten). On the demo disk, Dark chosen and RUN/STOP
+came back with `RUN "MENU"`.
 
 **The C64 demos' way back** (2026-12-05, the R6): HELLO C64 and SPEED C64
 end with `JMP ($FFFC)`. Started from the menu, both ran in C64 mode

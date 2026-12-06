@@ -638,8 +638,16 @@ static void leave(unsigned char state)
 {
   lpoke(HANDOFF + 0, HO_MAGIC0); lpoke(HANDOFF + 1, HO_MAGIC1); lpoke(HANDOFF + 2, HO_MAGIC2);
   if (settings_changed) {                 /* F3, F5 or F7: the disk keeps them */
+    unsigned char err;
     if (cur_theme != start_theme) cfg_theme = cur_theme;
-    settings_save();
+    /* A disk that cannot take LAUNCHER.CFG says so, and waits: without
+     * this the menu reset and the choice was quietly forgotten (a disk
+     * whose directory could not grow, 2026-12-06). */
+    if ((err = settings_save())) {
+      message(disk_error(err), "Settings not saved: press a key.");
+      while (!PEEK(0xd610)) wait_frame();
+      POKE(0xd610, 0);
+    }
   }
   lpoke(HANDOFF + HO_SEL, (unsigned char)sel);
   lpoke(HANDOFF + HO_SEL_HI, (unsigned char)(sel >> 8));
